@@ -11,8 +11,9 @@ def data_dir() -> Path:
 
 def connect() -> sqlite3.Connection:
     data_dir().mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(data_dir() / "leasepin.db")
+    con = sqlite3.connect(data_dir() / "leasepin.db", timeout=10.0)
     con.row_factory = sqlite3.Row
+    con.execute("PRAGMA busy_timeout=8000")
     return con
 
 

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
 
-const PAGES = ["址笺眉", "网段匣", "发现笺", "租牒本", "续命轨", "争址阱", "主机谱", "址核位"]
+const PAGES = ["址笺眉", "网段匣", "发现笺", "租牒本", "续命轨", "争址阱", "主机谱", "址核位", "续释窗", "热切证"]
 const LIST_MAP = {
   网段匣: '网段匣',
   发现笺: '发现笺',
@@ -8,9 +8,12 @@ const LIST_MAP = {
   续命轨: '续命轨',
   争址阱: '争址阱',
   主机谱: '主机谱',
+  续释窗: '续释窗',
+  热切证: '热切证',
   址核位: null,
   址笺眉: null,
 }
+const 门页 = new Set(['续释窗', '热切证'])
 
 function 读错(err) {
   let raw = err?.message || String(err || '')
@@ -50,6 +53,18 @@ function 回执文案(path, r) {
   if (path.includes('记入争址阱')) return `争址阱 ${r.阱号 || ''} 已开。`
   if (path.includes('合阱收址')) return `争址已收 ${r.阱号 || ''}。`
   if (path.includes('发址砍半票')) return '已打砍半脏票，址核位会未齐。'
+  if (path.includes('续窗开')) return `${r.窗类 || '续窗'} 已开：${r.窗号 || ''}（牒 ${r.牒号 || ''}）。`
+  if (path.includes('续窗闭')) return `续窗闭成，证 ${r.证号 || '—'}，世代 ${r.租约世代 ?? '—'}。`
+  if (path.includes('释窗开')) return `释窗已开：${r.窗号 || ''}（牒 ${r.牒号 || ''}）。`
+  if (path.includes('释窗闭')) return `释窗闭成，证 ${r.证号 || '—'}，牒 ${r.牒号 || ''} 已还址。`
+  if (path.includes('半写票')) return `半写留残：${r.窗号 || ''}；无轨无证，闭窗必红。`
+  if (path.includes('残窗拉起')) return `残窗已回空 ${r.清数 ?? ''} 扇，不补票；须分窗重走。`
+  if (path.includes('续释切号')) return `分窗串联成：续证 ${r.续证号 || ''} / 释证 ${r.释证号 || ''}（牒 ${r.牒号 || ''}）。`
+  if (path.includes('用证')) return r.ok ? `票证核对通过：${r.行?.证号 || ''} 属牒 ${r.行?.牒号 || ''}。` : `未成：${r.错码}`
+  if (path.includes('读热切证')) return `本牒热切证 ${r.行?.length ?? 0} 张。`
+  if (path.includes('导出热切流水')) return `导出热切流水 ${r.总数 ?? 0} 条。`
+  if (path.includes('热切流水')) return `流水第 ${r.页}/${r.页数} 页，共 ${r.总 ?? 0} 条。`
+  if (path.includes('门夹具就位')) return `夹具 ${r.名 || ''} 就位：${(r.牒号 || []).join('、')}${r.残窗号 ? '；残窗 ' + r.残窗号 : ''}。`
   return '操作完成。'
 }
 
@@ -58,12 +73,16 @@ export default function App() {
   const [概, set概] = useState(null)
   const [rows, setRows] = useState([])
   const [核, set核] = useState(null)
+  const [门核, set门核] = useState(null)
+  const [牒号, set牒号] = useState('')
+  const [证号, set证号] = useState('')
   const [msg, setMsg] = useState('')
   const [bad, setBad] = useState(false)
 
   const refresh = useCallback(async () => {
     const g = await api('/api/址况览')
     set概(g)
+    set门核(await api('/api/续释门核位'))
     if (page === '址核位') {
       set核(await api('/api/址核位'))
       setRows([])
@@ -96,6 +115,25 @@ export default function App() {
   }
 
   const cols = rows[0] ? Object.keys(rows[0]) : []
+
+  async function 门作(path, body) {
+    if (!body.牒号) {
+      setBad(true); setMsg('先填目标牒号。'); return
+    }
+    await act(path, body)
+  }
+
+  async function 读证() {
+    setMsg(''); setBad(false)
+    try {
+      const body = 证号 ? { 证号: 证号, 牒号: 牒号 || undefined } : { 牒号: 牒号 }
+      const r = await api('/api/读热切证', { method: 'POST', body: JSON.stringify(body) })
+      setMsg(回执文案('/api/读热切证', r))
+      setRows(r.行 || [])
+    } catch (e) {
+      setBad(true); setMsg(读错(e))
+    }
+  }
 
   return (
     <div className="app">
@@ -147,6 +185,70 @@ export default function App() {
               <div className="cell">牒活 <strong>{核.牒活}</strong></div>
               <div className="cell">机在 <strong>{核.机在}</strong></div>
               <div className="cell">砍半脏 <strong>{核.砍半脏 ? '是' : '否'}</strong></div>
+            </div>
+          ) : null}
+
+          {门页.has(page) ? (
+            <div className="门区">
+              <div className="门输入">
+                <label>目标牒号
+                  <input value={牒号} onChange={(e) => set牒号(e.target.value)} placeholder="如 牒-0002" />
+                </label>
+                {page === '热切证' ? (
+                  <label>证号
+                    <input value={证号} onChange={(e) => set证号(e.target.value)} placeholder="留空读全牒证" />
+                  </label>
+                ) : null}
+              </div>
+              <div className="门徽">
+                段徽
+                <strong className={门核?.段徽 === '红' ? '徽红' : '徽绿'}>
+                  {门核?.段徽 || '—'}
+                </strong>
+                {门核?.红由?.length ? (
+                  <ul className="红由">{门核.红由.map((x, i) => <li key={i}>{x}</li>)}</ul>
+                ) : <span className="empty">无红由：禁续释同窗画绿。</span>}
+              </div>
+              {page === '续释窗' ? (
+                <div className="actions">
+                  <button className="act" onClick={() => 门作('/api/续窗开', { 牒号 })}>续窗开</button>
+                  <button className="act" onClick={() => 门作('/api/续窗闭', { 牒号 })}>续窗闭</button>
+                  <button className="act" onClick={() => 门作('/api/释窗开', { 牒号 })}>释窗开</button>
+                  <button className="act" onClick={() => 门作('/api/释窗闭', { 牒号 })}>释窗闭</button>
+                  <button className="act" onClick={() => 门作('/api/续释切号', { 牒号 })}>续释切号（分窗串联）</button>
+                  <button className="act warn" onClick={() => 门作('/api/半写票', { 牒号, 窗类: '续窗' })}>半写票（留残）</button>
+                  <button className="act warn" onClick={() => 门作('/api/残窗拉起', { 牒号 })}>残窗拉起（回空）</button>
+                  <button className="act" onClick={() => 门作('/api/门夹具就位', { 名: 'renew_rel_ok' })}>夹具 renew_rel_ok</button>
+                  <button className="act" onClick={() => 门作('/api/门夹具就位', { 名: 'renew_rel_torn' })}>夹具 renew_rel_torn</button>
+                </div>
+              ) : (
+                <div className="actions">
+                  <button className="act" onClick={读证}>读热切证</button>
+                  <button className="act" onClick={() => 门作('/api/用证', { 牒号, 证号 })}>用证（邻牒禁串）</button>
+                  <button className="act" onClick={() => act('/api/热切流水', { 页: 1, 页幅: 15 })}>热切流水（首页）</button>
+                  <button className="act" onClick={() => act('/api/热切流水', { 页: 2, 页幅: 15 })}>热切流水（回翻第二页）</button>
+                  <button className="act" onClick={() => act('/api/导出热切流水', { 牒号: 牒号 || undefined })}>导出热切流水</button>
+                </div>
+              )}
+              {门核?.行?.length ? (
+                <table className="门表">
+                  <thead>
+                    <tr>
+                      {['牒号', '地址', '牒态', '热切证有无', '续态', '释态', '开窗', '残窗'].map((c) => <th key={c}>{c}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {门核.行.map((r) => (
+                      <tr key={r.牒号} onClick={() => set牒号(r.牒号)} className="点牒">
+                        <td>{r.牒号}</td><td>{r.地址}</td><td>{r.牒态}</td>
+                        <td>{r.热切证有无}({r.热切证数})</td>
+                        <td>{r.续态}</td><td>{r.释态}</td>
+                        <td>{r.开窗}</td><td>{r.残窗}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : null}
             </div>
           ) : null}
 

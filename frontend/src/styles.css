@@ -163,3 +163,28 @@ td { color: var(--ink); }
   background: #12181a;
 }
 .核格 .cell strong { color: var(--teal); }
+
+/* 续释热切门 */
+.门区 { display: flex; flex-direction: column; gap: 0.8rem; margin: 0.4rem 0 1rem; }
+.门输入 { display: flex; gap: 1rem; flex-wrap: wrap; }
+.门输入 label { display: flex; flex-direction: column; gap: 0.3rem; color: var(--mute); font-size: 0.85rem; }
+.门输入 input {
+  background: #12181a;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  padding: 0.5rem 0.65rem;
+  min-width: 180px;
+  font-size: 0.9rem;
+}
+.门输入 input:focus { outline: none; border-color: var(--teal-dim); }
+.门徽 {
+  display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap;
+  border: 1px solid var(--line); border-radius: 10px;
+  padding: 0.6rem 0.8rem; background: #12181a;
+}
+.门徽 .徽绿 { color: var(--ok); border: 1px solid var(--teal-dim); border-radius: 999px; padding: 0.1rem 0.7rem; }
+.门徽 .徽红 { color: #f0b7a8; border: 1px solid #8a4b3a; background: #2a1a16; border-radius: 999px; padding: 0.1rem 0.7rem; }
+.红由 { margin: 0; padding-left: 1.1rem; color: #f0b7a8; font-size: 0.85rem; width: 100%; }
+.门表 tr.点牒 { cursor: pointer; }
+.门表 tr.点牒:hover { background: #17201f; }

@@ -26,7 +26,33 @@ CREATE TABLE IF NOT EXISTS 争址阱(
 CREATE TABLE IF NOT EXISTS 主机谱(
   谱号 TEXT PRIMARY KEY, 主机指纹 TEXT, 末址 TEXT, 在线 TEXT
 );
+CREATE TABLE IF NOT EXISTS 续释窗(
+  窗号 TEXT PRIMARY KEY, 牒号 TEXT, 轨号 TEXT, 窗类 TEXT, 态 TEXT,
+  开于 TEXT, 闭于 TEXT
+);
+CREATE TABLE IF NOT EXISTS 热切证(
+  证号 TEXT PRIMARY KEY, 牒号 TEXT, 轨号 TEXT, 窗号 TEXT, 窗类 TEXT, 发于 TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS 续释窗_单开
+  ON 续释窗(牒号) WHERE 态='开';
 """
+
+门夹具 = {
+    "renew_rel_ok": {
+        "名": "renew_rel_ok",
+        "段号": "段甲",
+        "主机指纹": "机甲",
+        "牒数": 2,
+        "残窗": None,
+    },
+    "renew_rel_torn": {
+        "名": "renew_rel_torn",
+        "段号": "段甲",
+        "主机指纹": "机甲",
+        "牒数": 2,
+        "残窗": "续窗",
+    },
+}
 
 
 def 初始化库() -> None:
@@ -51,6 +77,15 @@ def 初始化库() -> None:
         con.execute(
             "INSERT INTO 元(键,值) VALUES('预置段',?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",
             ('[{"段号":"段甲","起始址":"10.8.0.10","结束址":"10.8.0.40","掩码文":"24"}]',),
+        )
+    import json
+
+    for 名, 缺省 in 门夹具.items():
+        f = fx / f"{名}.json"
+        spec = json.loads(f.read_text(encoding="utf-8")) if f.exists() else 缺省
+        con.execute(
+            "INSERT INTO 元(键,值) VALUES(?,?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",
+            (f"门夹具:{名}", json.dumps(spec, ensure_ascii=False)),
         )
     con.commit()
     con.close()

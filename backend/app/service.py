@@ -40,6 +40,8 @@ def 列表(名: str) -> list[dict]:
         "续命轨": "续命轨",
         "争址阱": "争址阱",
         "主机谱": "主机谱",
+        "续释窗": "续释窗",
+        "热切证": "热切证",
     }.get(名)
     if not table:
         return []
@@ -64,7 +66,7 @@ def 址核位() -> dict:
 
 def 址面卸净() -> dict:
     con = connect()
-    for t in ("网段匣", "发现笺", "租牒本", "续命轨", "争址阱", "主机谱"):
+    for t in ("网段匣", "发现笺", "租牒本", "续命轨", "争址阱", "主机谱", "续释窗", "热切证"):
         con.execute(f"DELETE FROM {t}")
     con.execute("UPDATE 元 SET 值='0' WHERE 键='砍半脏'")
     con.execute("UPDATE 元 SET 值='0' WHERE 键='序号'")
